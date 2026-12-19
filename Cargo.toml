@@ -1,0 +1,31 @@
+[package]
+name = "tcron"
+version = "0.1.0"
+edition = "2024"
+description = "Cronómetro y cuenta atrás minimalista para concentrarse. Offline, ligero y personalizable."
+license = "MIT"
+repository = "https://github.com/danimnr/tcron"
+readme = "README.md"
+keywords = ["timer", "stopwatch", "countdown", "focus", "egui"]
+categories = ["gui"]
+
+[dependencies]
+dirs = "7.0.0"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_Power"] }
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
