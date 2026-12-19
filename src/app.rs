@@ -81,7 +81,6 @@ pub struct App {
     dirty_at: Option<f64>,
     clock: Clock,
     gl_bg: Option<Arc<GlBg>>,
-    logo: egui::TextureHandle,
 
     pal: [SmoothRgb; 3],
     light: Smooth,
@@ -134,16 +133,6 @@ impl App {
         let s = Settings::load();
         let gl_bg = cc.gl.as_ref().and_then(|gl| GlBg::new(gl)).map(Arc::new);
 
-        let logo_img = image::load_from_memory(include_bytes!("../assets/icon-256.png"))
-            .expect("logo embebido")
-            .into_rgba8();
-        let (w, h) = logo_img.dimensions();
-        let logo = cc.egui_ctx.load_texture(
-            "logo",
-            egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], logo_img.as_raw()),
-            egui::TextureOptions::LINEAR,
-        );
-
         let pal = palette_of(&s);
         let clock = Clock::new(s.mode, s.countdown_secs);
         Self {
@@ -151,7 +140,6 @@ impl App {
             dirty_at: None,
             clock,
             gl_bg,
-            logo,
             pal: [SmoothRgb::new(pal.c0), SmoothRgb::new(pal.c1), SmoothRgb::new(pal.c2)],
             light: Smooth::new(if pal.light && s.style != STYLE_BLACK { 1.0 } else { 0.0 }),
             black_mix: Smooth::new((s.style == STYLE_BLACK) as u32 as f32),
@@ -819,6 +807,8 @@ impl eframe::App for App {
             self.drawer_open = false;
         }
 
+        self.window_frame_interaction(ui, rect, !self.fullscreen);
+
         let skin = self.skin();
         let chrome = self.chrome.value;
         let narrow = rect.width() < 780.0;
@@ -835,7 +825,7 @@ impl eframe::App for App {
         if chrome > 0.01 {
             let mut p = ui.painter().clone();
             p.set_opacity(chrome);
-            self.paint_top_bar(ui, &p, rect, &skin, narrow);
+            self.paint_top_bar(ui, &p, rect, &skin);
             self.paint_controls(ui, &p, rect, &skin);
             if !narrow {
                 self.paint_laps_panel(ui, &p, rect, &skin);
@@ -844,6 +834,7 @@ impl eframe::App for App {
         if self.drawer.value > 0.004 {
             self.paint_drawer(ui, rect, &skin, now);
         }
+        self.resize_handles(ui, rect);
 
         // ── Planificación del siguiente frame ──
         let style_anim = self.style_a >= FULL_RATE_FROM || self.style_b >= FULL_RATE_FROM;
@@ -1013,14 +1004,103 @@ impl App {
         }
     }
 
-    fn paint_top_bar(&mut self, ui: &Ui, p: &Painter, rect: Rect, skin: &Skin, narrow: bool) {
-        let y = rect.top() + 46.0;
-        // Marca.
-        let logo = Rect::from_center_size(pos2(rect.left() + 28.0 + 15.0, y), vec2(30.0, 30.0));
-        p.image(self.logo.id(), logo, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE.gamma_multiply(p.opacity()));
-        if !narrow {
-            p.text(pos2(logo.right() + 11.0, y), Align2::LEFT_CENTER, "Tcron", ui_font_m(16.5), skin.fg(0.88));
+    /// Botones de ventana estilo macOS: cerrar (rojo), minimizar (amarillo), pantalla completa (verde).
+    fn paint_traffic_lights(&mut self, ui: &Ui, p: &Painter, rect: Rect, y: f32) {
+        let ctx = ui.ctx().clone();
+        let (r, gap) = (6.5f32, 20.0f32);
+        let x0 = rect.left() + 26.0 + r;
+        let group = Rect::from_min_max(pos2(x0 - r - 6.0, y - r - 6.0), pos2(x0 + 2.0 * gap + r + 6.0, y + r + 6.0));
+        let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|pos| group.contains(pos));
+        let glyph = hover_anim(ui, Id::unique("tl-glyph"), over, 0.14);
+        let kinds = [([255u8, 95, 87], 0usize), ([254, 188, 46], 1), ([40, 200, 64], 2)];
+        for (i, (rgb, kind)) in kinds.into_iter().enumerate() {
+            let c = pos2(x0 + gap * i as f32, y);
+            let resp = ui.interact(Rect::from_center_size(c, vec2(r * 2.0 + 6.0, r * 2.0 + 6.0)), Id::unique(("tl", kind)), Sense::click());
+            let down = hover_anim(ui, Id::unique(("tl-dn", kind)), resp.is_pointer_button_down_on(), 0.08);
+            let col = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+            let fill = col.gamma_multiply(1.0 - 0.18 * down);
+            p.circle_filled(c, r, fill.gamma_multiply(p.opacity()));
+            p.circle_stroke(c, r - 0.25, Stroke::new(0.8, Color32::from_black_alpha((55.0 * p.opacity()) as u8)));
+            let ink = Color32::from_black_alpha((150.0 * glyph * p.opacity()) as u8);
+            let st = Stroke::new(1.25, ink);
+            match kind {
+                0 => {
+                    p.line_segment([pos2(c.x - 2.4, c.y - 2.4), pos2(c.x + 2.4, c.y + 2.4)], st);
+                    p.line_segment([pos2(c.x - 2.4, c.y + 2.4), pos2(c.x + 2.4, c.y - 2.4)], st);
+                }
+                1 => {
+                    p.line_segment([pos2(c.x - 3.0, c.y), pos2(c.x + 3.0, c.y)], st);
+                }
+                _ => {
+                    // Dos triángulos enfrentados, como el botón de pantalla completa de macOS.
+                    let up = vec![pos2(c.x - 2.8, c.y + 0.6), pos2(c.x - 2.8, c.y - 2.8), pos2(c.x + 0.6, c.y - 2.8)];
+                    let dn = vec![pos2(c.x + 2.8, c.y - 0.6), pos2(c.x + 2.8, c.y + 2.8), pos2(c.x - 0.6, c.y + 2.8)];
+                    p.add(Shape::convex_polygon(up, ink, Stroke::NONE));
+                    p.add(Shape::convex_polygon(dn, ink, Stroke::NONE));
+                }
+            }
+            if resp.clicked() {
+                match kind {
+                    0 => ctx.send_viewport_cmd(ViewportCommand::Close),
+                    1 => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+                    _ => self.set_fullscreen(&ctx, !self.fullscreen),
+                }
+            }
         }
+    }
+
+    /// Arrastrar la ventana desde la barra superior (doble clic: maximizar) y redimensionar por los bordes.
+    fn window_frame_interaction(&mut self, ui: &Ui, rect: Rect, bar: bool) {
+        use egui::PointerButton;
+        let ctx = ui.ctx().clone();
+        if bar {
+            let strip = Rect::from_min_max(rect.min, pos2(rect.right(), rect.top() + 92.0));
+            let tb = ui.interact(strip, Id::unique("titlebar"), Sense::click_and_drag());
+            if tb.drag_started_by(PointerButton::Primary) {
+                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+            }
+            if tb.double_clicked() {
+                let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
+            }
+            if tb.clicked() && self.drawer_open {
+                self.drawer_open = false;
+            }
+        }
+    }
+
+    /// Zonas de redimensionado en los bordes (la ventana no tiene marco del sistema).
+    fn resize_handles(&mut self, ui: &Ui, rect: Rect) {
+        use egui::{CursorIcon, PointerButton, ResizeDirection as D};
+        let ctx = ui.ctx().clone();
+        if self.fullscreen || ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+            return;
+        }
+        let (e, c) = (5.0, 12.0);
+        let zones = [
+            (Rect::from_min_max(pos2(rect.left() + c, rect.top()), pos2(rect.right() - c, rect.top() + e)), D::North, CursorIcon::ResizeVertical),
+            (Rect::from_min_max(pos2(rect.left() + c, rect.bottom() - e), pos2(rect.right() - c, rect.bottom())), D::South, CursorIcon::ResizeVertical),
+            (Rect::from_min_max(pos2(rect.left(), rect.top() + c), pos2(rect.left() + e, rect.bottom() - c)), D::West, CursorIcon::ResizeHorizontal),
+            (Rect::from_min_max(pos2(rect.right() - e, rect.top() + c), pos2(rect.right(), rect.bottom() - c)), D::East, CursorIcon::ResizeHorizontal),
+            (Rect::from_min_size(rect.left_top(), vec2(c, c)), D::NorthWest, CursorIcon::ResizeNwSe),
+            (Rect::from_min_size(pos2(rect.right() - c, rect.top()), vec2(c, c)), D::NorthEast, CursorIcon::ResizeNeSw),
+            (Rect::from_min_size(pos2(rect.left(), rect.bottom() - c), vec2(c, c)), D::SouthWest, CursorIcon::ResizeNeSw),
+            (Rect::from_min_size(pos2(rect.right() - c, rect.bottom() - c), vec2(c, c)), D::SouthEast, CursorIcon::ResizeNwSe),
+        ];
+        for (i, (zone, dir, cursor)) in zones.into_iter().enumerate() {
+            let resp = ui.interact(zone, Id::unique(("resize", i)), Sense::drag());
+            if resp.hovered() || resp.dragged() {
+                ctx.set_cursor_icon(cursor);
+            }
+            if resp.drag_started_by(PointerButton::Primary) {
+                ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+            }
+        }
+    }
+
+    fn paint_top_bar(&mut self, ui: &Ui, p: &Painter, rect: Rect, skin: &Skin) {
+        let y = rect.top() + 46.0;
+        self.paint_traffic_lights(ui, p, rect, y);
 
         // Selector de modo con "pastilla" deslizante.
         let w = (rect.width() - 420.0).clamp(220.0, 304.0);

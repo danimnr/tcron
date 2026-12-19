@@ -14,6 +14,13 @@ Sin internet, sin cuentas, sin ruido. Ligero, fluido y bonito.
 
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/hero.jpg" alt="Cronómetro con vueltas" width="49%">
+  <img src="docs/screenshots/countdown.jpg" alt="Cuenta atrás" width="49%">
+  <img src="docs/screenshots/stars.jpg" alt="Fondo de estrellas" width="49%">
+  <img src="docs/screenshots/settings.jpg" alt="Panel de personalización" width="49%">
+</p>
+
 ---
 
 ## ✨ Por qué Tcron
@@ -42,7 +49,10 @@ Tcron hace una sola cosa: medir tiempo mientras estudias o trabajas. Todo lo dem
 
 ### Windows 11
 
-Descarga `Tcron-vX.Y.Z-windows-x64.zip` desde [Releases](https://github.com/danimnr/tcron/releases), descomprime y ejecuta `tcron.exe`. No necesita instalador.
+Descarga desde [Releases](https://github.com/danimnr/tcron/releases):
+
+- **`Tcron-X.Y.Z.msi`**: instalador por usuario (no pide permisos de administrador), crea el acceso directo en el menú Inicio.
+- **`Tcron-vX.Y.Z-windows-x64.zip`**: versión portable, solo `tcron.exe`.
 
 ### Compilar desde el código
 
@@ -53,6 +63,12 @@ git clone https://github.com/danimnr/tcron.git
 cd tcron
 cargo build --release
 # Windows: target\release\tcron.exe   ·   Linux: target/release/tcron
+```
+
+Para generar el instalador `.msi` (Windows, requiere [WiX Toolset 3](https://github.com/wixtoolset/wix3/releases)):
+
+```powershell
+.\installer\build-msi.ps1      # → target\Tcron.msi
 ```
 
 En **Windows** hace falta el toolchain MSVC (Visual Studio Build Tools) para compilar.
@@ -90,7 +106,7 @@ Borra el archivo (o usa **Restablecer ajustes** en el panel) para volver a los v
 
 - **Rust** + [`eframe`/`egui`](https://github.com/emilk/egui) con backend OpenGL (`glow`).
 - El fondo es **un único fragment shader** (un triángulo a pantalla completa): `src/bg.frag`.
-- La interfaz está pintada a mano para controlar cada animación; los valores se suavizan con un filtro exponencial independiente de los fps.
+- La ventana no usa marco del sistema: los botones de ventana (rojo, amarillo, verde) y el arrastre/redimensionado están hechos a mano. La interfaz está pintada a mano para controlar cada animación; los valores se suavizan con un filtro exponencial independiente de los fps.
 - Repintado bajo demanda: solo se dibuja cuando algo cambia.
 - Campana sintetizada con [`rodio`](https://github.com/RustAudio/rodio), sin archivos de audio; el dispositivo solo se abre mientras suena.
 

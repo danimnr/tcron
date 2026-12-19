@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Tcron" Language="1034" Codepage="1252" Version="$(var.Version)"
+           Manufacturer="danimnr" UpgradeCode="7B0C6E3A-5D2F-4C8B-9A41-3E6F1D2A8C55">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             Description="Tcron - cronómetro y cuenta atrás para concentrarse" />
+    <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más reciente de Tcron instalada." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="tcron.ico" SourceFile="..\assets\tcron.ico" />
+    <Property Id="ARPPRODUCTICON" Value="tcron.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/danimnr/tcron" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Tcron" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="MainExe" Guid="3F9A2B71-8C44-4E0D-B6A5-1D7E92C03B18">
+        <File Id="TcronExe" Name="tcron.exe" Source="$(var.ExePath)" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\Tcron" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartShortcut" Guid="C2D84F10-6B3E-47A9-8E12-5A90D1F7B6C3">
+        <Shortcut Id="TcronShortcut" Name="Tcron" Description="Cronómetro y cuenta atrás"
+                  Target="[INSTALLFOLDER]tcron.exe" WorkingDirectory="INSTALLFOLDER" Icon="tcron.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Tcron" Name="shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="Tcron" Level="1">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="StartShortcut" />
+    </Feature>
+
+    <UIRef Id="WixUI_Minimal" />
+  </Product>
+</Wix>

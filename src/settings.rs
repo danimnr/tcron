@@ -55,7 +55,7 @@ impl Default for Settings {
         Self {
             mode: Mode::Stopwatch,
             countdown_secs: 25 * 60,
-            palette: 0,
+            palette: 1,
             custom_hue: 265.0,
             custom_sat: 0.6,
             style: 3,
